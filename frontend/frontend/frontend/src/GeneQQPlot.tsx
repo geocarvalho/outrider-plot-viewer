@@ -105,7 +105,7 @@ export function GeneQQPlot({ data }: { data: PlotData }) {
       data={traces}
       layout={{
         autosize: true,
-        height: 480,
+        height: 400,
         margin: { l: 50, r: 15, t: 20, b: 60 },
         xaxis: { title: { text: "Expected -log10(p-value)" }, rangemode: "tozero" },
         yaxis: { title: { text: "Observed -log10(p-value)" }, rangemode: "tozero" },

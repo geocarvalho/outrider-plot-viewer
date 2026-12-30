@@ -304,7 +304,9 @@ export default function App() {
           <div className="plot-stack" ref={plotsRef}>
             <h2 className="gene-title">{geneTitle}</h2>
             <p className="plot-hint">
-              QQ plots: grey dots near the dashed line and inside the shaded 95% band mean
+              Observed vs expected counts: dots on the dashed line have the count the model
+              expected for that sample. Dots far below or above it are under- or
+              over-expressed. QQ plots: grey dots near the dashed line and inside the shaded 95% band mean
               the p-values behave as expected. Many grey dots outside the band suggest the
               model fits this gene poorly, so treat its outliers with caution.
             </p>

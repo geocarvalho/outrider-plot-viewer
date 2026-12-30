@@ -489,11 +489,12 @@ input {
 
 .gene-plot-grid {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+  margin-top: 16px;
 }
 
-.gene-plot-grid h4 {
+.plot-panel h4 {
   margin: 0;
   font-size: 0.95rem;
 }

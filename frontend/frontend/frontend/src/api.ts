@@ -30,6 +30,9 @@ export interface PlotPoint {
   isOutlier: boolean;
   /** Null when the table has no pValue column or the index is too old. */
   pValue: number | null;
+  /** Null when the table has no rawcounts column or the index is too old. */
+  rawCount: number | null;
+  expectedCount: number | null;
 }
 
 export interface PlotData {
