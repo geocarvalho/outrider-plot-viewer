@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-30: Outliers per sample, per dataset
+
+### Added
+
+- The start page shows one plot per dataset with the number of outliers in every sample, ranked from fewest to most, with the median and 90th percentile marked. Use it to spot noisy samples.
+- A sample search shows the same plots for that sample's datasets, with the sample in blue.
+- Clicking a dot opens that sample.
+- A **Back to overview** button returns to the start page.
+- API endpoint `GET /api/outliers-per-sample`.
+- The demo data has two deliberately noisy samples: `DEMO-110_blood_rnaseq` (Blood B) and `DEMO-060_fibroblast_rnaseq` (Fibroblast). Results for other samples can shift slightly.
+
+### Upgrading
+
+- Local use: no action needed if you rebuilt the index for the volcano plot. Otherwise run `python bin/build_plot_db.py` once.
+- Public demo: no action needed. The GitHub workflow rebuilds it on the next push.
+
 ## 2026-12-30: More genes in the demo
 
 - The public demo now covers 1,279 genes, up from 152, including CFTR. The list is in `bin/demo_genes.tsv`.

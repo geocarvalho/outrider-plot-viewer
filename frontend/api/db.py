@@ -58,7 +58,7 @@ def strip_version(gene_id: str) -> str:
 
 
 class IndexOutdatedError(Exception):
-    """The SQLite index was built before the volcano plot was added."""
+    """The SQLite index is too old for the volcano and outliers-per-sample plots."""
 
 
 @contextmanager
@@ -391,15 +391,43 @@ def get_plot_data(dataset_id: str, gene_id: str) -> dict[str, Any] | None:
     }
 
 
-def _require_volcano_schema(conn: sqlite3.Connection) -> None:
+def _require_sample_index(conn: sqlite3.Connection) -> None:
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(samples)")}
     has_index = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sample_index'"
     ).fetchone()
     if "p_value" not in columns or not has_index:
         raise IndexOutdatedError(
-            "Volcano plots need an updated index. Run: python bin/build_plot_db.py"
+            "This plot needs an updated index. Run: python bin/build_plot_db.py"
         )
+
+
+def get_outliers_per_sample() -> list[dict[str, Any]]:
+    """Outlier count of every sample, by dataset, from fewest to most."""
+    with get_conn() as conn:
+        _require_sample_index(conn)
+        rows = conn.execute(
+            """
+            SELECT s.dataset_id, d.label, s.sample_id, s.n_genes, s.n_outliers
+            FROM sample_index s
+            JOIN datasets d ON d.id = s.dataset_id
+            ORDER BY d.label, s.dataset_id, s.n_outliers, s.sample_id
+            """
+        ).fetchall()
+    datasets: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        entry = datasets.setdefault(
+            r["dataset_id"],
+            {"dataset": r["dataset_id"], "datasetLabel": r["label"], "samples": []},
+        )
+        entry["samples"].append(
+            {
+                "sampleId": r["sample_id"],
+                "nGenes": r["n_genes"],
+                "nOutliers": r["n_outliers"],
+            }
+        )
+    return list(datasets.values())
 
 
 def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
@@ -408,7 +436,7 @@ def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
     if not q:
         return []
     with get_conn() as conn:
-        _require_volcano_schema(conn)
+        _require_sample_index(conn)
         rows = conn.execute(
             """
             SELECT s.sample_id, s.dataset_id, d.label, s.n_genes, s.n_outliers
@@ -435,7 +463,7 @@ def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
 def get_volcano_data(dataset_id: str, sample_id: str) -> dict[str, Any] | None:
     """All genes with a p-value for one sample; sample_id must match exactly."""
     with get_conn() as conn:
-        _require_volcano_schema(conn)
+        _require_sample_index(conn)
         sample = conn.execute(
             """
             SELECT s.sample_id, d.label

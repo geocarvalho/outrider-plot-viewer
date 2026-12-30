@@ -442,3 +442,41 @@ input {
   width: 100%;
   max-width: 100%;
 }
+
+.overview-button {
+  margin: -12px 0 24px;
+  padding: 8px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outliers-per-sample {
+  margin: 20px 0;
+}
+
+.outliers-per-sample h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.outliers-per-sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+
+.outliers-per-sample-grid > * {
+  min-width: 0;
+}
+
+.searched-sample {
+  margin: -8px 0 8px;
+  color: #1e40af;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

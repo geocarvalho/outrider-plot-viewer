@@ -95,6 +95,8 @@ Use `kill -9` instead of `kill` if the process does not exit.
 
 ## Usage
 
+The start page shows **outliers per sample** for each dataset. Each dot is a sample, ranked by its number of outliers. The dashed line is the median and the dotted line is the 90th percentile. A sample far above the rest may have a quality problem. The count axis is logarithmic, and clicking a dot opens that sample.
+
 1. **By gene:** Search by gene symbol or Ensembl ID and click **Plot**. This clears any open sample outlier table.
 2. **By sample:** Enter a sample ID prefix (e.g. `DEMO-001`; matches full IDs like `DEMO-001_muscle_rnaseq`). Click **Search** to load an outlier table. This clears any open gene plots until you click a row.
    - The table shows 50 outliers per page; paging is instant after the initial load.
@@ -107,12 +109,13 @@ Use `kill -9` instead of `kill` if the process does not exit.
    - If the search matches several samples, pick one under **Sample to plot**.
    - Click a dot to plot that gene across all datasets.
    - A `pValue` of 0 is drawn just above the smallest non-zero value in the plot.
-4. View expression-rank dot plots for a gene across all datasets:
+4. **Outliers per sample:** a sample search also shows the start-page plots for that sample's datasets, with the sample in blue.
+5. View expression-rank dot plots for a gene across all datasets:
    - x-axis: sample rank by normalized expression
    - y-axis: normalized counts + 1
    - gray: normal samples
    - dark red: outliers (`padjust < 0.05` and `|zScore| >= 2`)
-5. Hover a dot in a rank plot to see `sampleID`, `normcounts`, `meanCorrected`, `padjust`, `zScore`, `l2fc`.
+6. Hover a dot in a rank plot to see `sampleID`, `normcounts`, `meanCorrected`, `padjust`, `zScore`, `l2fc`.
 
 ## Public demo (synthetic data)
 
@@ -145,6 +148,7 @@ To publish, open **Settings > Pages** on GitHub and set **Source** to **GitHub A
 - `GET /api/plots?gene=...` (plots for all datasets)
 - `GET /api/plot?dataset=...&gene=...` (single dataset)
 - `GET /api/samples?q=...` (samples matching an ID prefix, including those without outliers)
+- `GET /api/outliers-per-sample` (outlier count of every sample, by dataset)
 - `GET /api/volcano?dataset=...&sample=...` (all genes for one sample; needs the full sample ID)
 - `GET /api/sample-outliers?sample=...` (outlier genes for sample ID prefix)
   - `limit=0` — return all matching rows (used by the UI on sample search)

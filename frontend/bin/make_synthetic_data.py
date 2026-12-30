@@ -39,6 +39,9 @@ COHORTS = {
 }
 MISSING_GENE_RATE = 0.06  # genes "not expressed" in a dataset
 OUTLIERS_PER_SAMPLE = (0, 1, 2, 3, 4, 6)
+# Deliberately noisy samples, so the outliers-per-sample plot has something to
+# show: (dataset id, individual) -> number of planted outliers.
+NOISY_SAMPLES = {("blood_b", 110): 45, ("fibroblast", 60): 90}
 
 COLUMNS = [
     "geneID", "geneName", "sampleID", "pValue", "padjust", "zScore",
@@ -60,7 +63,25 @@ def benjamini_yekutieli(pvalues: list[float]) -> list[float]:
     return adjusted
 
 
-def make_dataset(rng: random.Random, genes, samples) -> list[list]:
+def plant_noise(dataset_id: str, genes, samples) -> dict[tuple[int, str], float]:
+    """Extra shifts, in units of the gene's spread, for the noisy samples.
+
+    Uses its own random stream so that the rest of the data does not change.
+    """
+    shifts = {}
+    for (noisy_dataset, individual), n in NOISY_SAMPLES.items():
+        if noisy_dataset != dataset_id:
+            continue
+        rng = random.Random(f"{SEED}-{dataset_id}-{individual}")
+        sample = next(s for s in samples if s.startswith(f"DEMO-{individual:03d}_"))
+        for g in rng.sample(range(len(genes)), n):
+            direction = -1 if rng.random() < 0.75 else 1
+            shifts[g, sample] = direction * rng.uniform(7, 11)
+    return shifts
+
+
+def make_dataset(rng: random.Random, dataset_id: str, genes, samples) -> list[list]:
+    noise = plant_noise(dataset_id, genes, samples)
     planted = {
         sample: set(rng.sample(range(len(genes)), rng.choice(OUTLIERS_PER_SAMPLE)))
         for sample in samples
@@ -78,6 +99,8 @@ def make_dataset(rng: random.Random, genes, samples) -> list[list]:
                 # Mostly loss of expression, sometimes gain.
                 direction = -1 if rng.random() < 0.75 else 1
                 log2_dev = direction * rng.uniform(7, 11) * spread
+            if (g, s) in noise:
+                log2_dev = noise[g, s] * spread
             counts.append(mean * 2**log2_dev)
 
         mean_corrected = statistics.fmean(counts)
@@ -125,7 +148,7 @@ def main() -> None:
         tissue, individuals = COHORTS[dataset["id"]]
         samples = [f"DEMO-{i:03d}_{tissue}_rnaseq" for i in individuals]
         present = [g for g in genes if rng.random() >= MISSING_GENE_RATE]
-        rows = make_dataset(rng, present, samples)
+        rows = make_dataset(rng, dataset["id"], present, samples)
         path = args.out_dir / Path(dataset["path"]).name
         with path.open("w", newline="") as fh:
             writer = csv.writer(fh, delimiter="\t")

@@ -70,6 +70,13 @@ export interface SampleHit {
   nOutliers: number;
 }
 
+export interface DatasetOutlierCounts {
+  dataset: string;
+  datasetLabel: string;
+  /** Sorted from fewest to most outliers. */
+  samples: { sampleId: string; nGenes: number; nOutliers: number }[];
+}
+
 export interface VolcanoPoint {
   geneId: string;
   geneName: string;
@@ -148,6 +155,11 @@ export function getAllPlots(gene: string): Promise<PlotData[]> {
 export function searchSamples(query: string): Promise<SampleHit[]> {
   if (IS_DEMO) return demo.searchSamples(query);
   return fetchJson<SampleHit[]>(`/api/samples?${new URLSearchParams({ q: query })}`);
+}
+
+export function getOutliersPerSample(): Promise<DatasetOutlierCounts[]> {
+  if (IS_DEMO) return demo.getOutliersPerSample();
+  return fetchJson<DatasetOutlierCounts[]>("/api/outliers-per-sample");
 }
 
 export function getVolcano(dataset: string, sample: string): Promise<VolcanoData> {

@@ -76,6 +76,7 @@ def main() -> None:
 
     samples = db.search_samples(DEMO_PREFIX, limit=100_000)
     write_json(OUT_DIR / "samples.json", samples)
+    write_json(OUT_DIR / "outliers-per-sample.json", db.get_outliers_per_sample())
     for s in samples:
         write_json(
             OUT_DIR / "volcano" / s["dataset"] / f"{s['sampleId']}.json",
