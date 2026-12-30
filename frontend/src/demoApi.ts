@@ -56,7 +56,12 @@ export async function getAllPlots(gene: string): Promise<PlotData[]> {
   const hit =
     genes.find((g) => g.gene_name.toLowerCase() === query) ??
     genes.find((g) => stripVersion(g.gene_id.toLowerCase()) === stripVersion(query));
-  if (!hit) throw new Error(`Gene not found: ${gene}`);
+  if (!hit) {
+    throw new Error(
+      `${gene.trim()} is not in this demo, which includes only a selection of ` +
+        `${genes.length.toLocaleString("en-US")} genes.`,
+    );
+  }
   return load<PlotData[]>(`plots/${hit.gene_id}.json`);
 }
 

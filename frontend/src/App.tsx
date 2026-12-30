@@ -151,7 +151,7 @@ export default function App() {
           <p>
             <strong>Demo with synthetic data.</strong> Every sample and value here is
             randomly generated. Nothing comes from a real person, and gene results have
-            no biological meaning.
+            no biological meaning. Only a selection of genes is included.
           </p>
           <div className="demo-examples">
             <button type="button" onClick={() => void loadGene("BAG3")}>
