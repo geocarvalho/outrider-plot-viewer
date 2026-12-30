@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS samples (
     l2fc REAL NOT NULL,
     is_outlier INTEGER NOT NULL,
     expr_rank INTEGER NOT NULL,
-    p_value REAL
+    p_value REAL,
+    raw_count REAL
 );
 
 CREATE TABLE IF NOT EXISTS sample_index (
@@ -77,8 +78,9 @@ CREATE INDEX IF NOT EXISTS idx_samples_sample_outlier
 SAMPLE_INSERT = """
 INSERT INTO samples (
     dataset_id, gene_id, sample_id, normcounts, mean_corrected,
-    padjust, z_score, l2fc, is_outlier, expr_rank, p_value
-) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    padjust, z_score, l2fc, is_outlier, expr_rank, p_value,
+    raw_count
+) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
 """
 
 GENE_INSERT = """
@@ -89,10 +91,11 @@ VALUES (?,?,?,?,?)
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
-    # Databases built before the volcano plot have no p_value column.
+    # Add columns that databases built by older versions do not have.
     columns = {row[1] for row in conn.execute("PRAGMA table_info(samples)")}
-    if "p_value" not in columns:
-        conn.execute("ALTER TABLE samples ADD COLUMN p_value REAL")
+    for column in ("p_value", "raw_count"):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE samples ADD COLUMN {column} REAL")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
 
@@ -132,10 +135,10 @@ def process_gene_rows(
 ) -> tuple[list[tuple], tuple]:
     gene_name = rows[0][0]
     processed = []
-    for gene_name, sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, p_value in rows:
+    for gene_name, sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, p_value, raw_count in rows:
         is_outlier = int(padjust < PADJ_CUTOFF and abs(z_score) >= ZSCORE_CUTOFF)
         processed.append(
-            (sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, is_outlier, p_value)
+            (sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, is_outlier, p_value, raw_count)
         )
 
     processed.sort(key=lambda r: (r[1], r[0]))
@@ -143,7 +146,7 @@ def process_gene_rows(
     sample_rows = []
     n_outliers = 0
     min_padj = None
-    for rank, (sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, is_outlier, p_value) in enumerate(
+    for rank, (sample_id, normcounts, mean_corrected, padjust, z_score, l2fc, is_outlier, p_value, raw_count) in enumerate(
         processed, start=1
     ):
         sample_rows.append(
@@ -159,6 +162,7 @@ def process_gene_rows(
                 is_outlier,
                 rank,
                 p_value,
+                raw_count,
             )
         )
         if is_outlier:
@@ -194,7 +198,8 @@ def ingest_dataset(conn: sqlite3.Connection, dataset: dict) -> None:
             padjust REAL NOT NULL,
             z_score REAL NOT NULL,
             l2fc REAL NOT NULL,
-            p_value REAL
+            p_value REAL,
+            raw_count REAL
         )
         """
     )
@@ -209,7 +214,9 @@ def ingest_dataset(conn: sqlite3.Connection, dataset: dict) -> None:
             missing = required - set(reader.fieldnames or [])
             raise ValueError(f"{path}: missing columns {sorted(missing)}")
         if "pValue" not in reader.fieldnames:
-            print("  no pValue column: volcano plots will be unavailable for this dataset")
+            print("  no pValue column: no volcano or QQ plots for this dataset")
+        if "rawcounts" not in reader.fieldnames:
+            print("  no rawcounts column: no observed vs expected plots for this dataset")
 
         batch = []
         row_count = 0
@@ -225,18 +232,19 @@ def ingest_dataset(conn: sqlite3.Connection, dataset: dict) -> None:
                     float(row["zScore"]),
                     float(row["l2fc"]),
                     parse_optional_float(row.get("pValue")),
+                    parse_optional_float(row.get("rawcounts")),
                 )
             )
             if len(batch) >= BATCH_SIZE:
                 conn.executemany(
-                    "INSERT INTO staging VALUES (?,?,?,?,?,?,?,?,?)", batch
+                    "INSERT INTO staging VALUES (?,?,?,?,?,?,?,?,?,?)", batch
                 )
                 row_count += len(batch)
                 batch.clear()
                 if row_count % 500_000 == 0:
                     print(f"  staged {row_count:,} rows...")
         if batch:
-            conn.executemany("INSERT INTO staging VALUES (?,?,?,?,?,?,?,?,?)", batch)
+            conn.executemany("INSERT INTO staging VALUES (?,?,?,?,?,?,?,?,?,?)", batch)
             row_count += len(batch)
 
     print(f"  staged {row_count:,} rows; computing ranks and outliers...")
@@ -254,7 +262,7 @@ def ingest_dataset(conn: sqlite3.Connection, dataset: dict) -> None:
         rows = conn.execute(
             """
             SELECT gene_name, sample_id, normcounts, mean_corrected,
-                   padjust, z_score, l2fc, p_value
+                   padjust, z_score, l2fc, p_value, raw_count
             FROM staging
             WHERE gene_id = ?
             """,

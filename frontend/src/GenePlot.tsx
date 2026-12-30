@@ -1,6 +1,8 @@
 import Plot from "react-plotly.js";
 import type { Data } from "plotly.js";
 import type { PlotData } from "./api";
+import { GeneCountsPlot } from "./GeneCountsPlot";
+import { GeneQQPlot } from "./GeneQQPlot";
 
 interface GenePlotProps {
   data: PlotData;
@@ -69,6 +71,7 @@ export function GenePlot({ data, datasetLabel }: GenePlotProps) {
         </p>
       </header>
 
+      <h4>Expression rank</h4>
       <Plot
         divId={`plot-${data.dataset}`}
         data={traces}
@@ -86,6 +89,17 @@ export function GenePlot({ data, datasetLabel }: GenePlotProps) {
         config={{ responsive: true, displayModeBar: true }}
         style={{ width: "100%" }}
       />
+
+      <div className="gene-plot-grid">
+        <div>
+          <h4>Observed vs expected counts</h4>
+          <GeneCountsPlot data={data} />
+        </div>
+        <div>
+          <h4>QQ plot</h4>
+          <GeneQQPlot data={data} />
+        </div>
+      </div>
     </div>
   );
 }

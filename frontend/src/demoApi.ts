@@ -1,6 +1,7 @@
 // Static stand-in for the Python API, used only by the public demo build.
 // It reads JSON written by bin/export_static.py and follows api/db.py.
 import type {
+  DatasetOutlierCounts,
   GeneHit,
   PlotData,
   SampleHit,
@@ -77,6 +78,10 @@ export async function searchSamples(query: string): Promise<SampleHit[]> {
   if (!prefix) return [];
   const samples = await load<SampleHit[]>("samples.json");
   return samples.filter((s) => s.sampleId.toLowerCase().startsWith(prefix)).slice(0, 500);
+}
+
+export function getOutliersPerSample(): Promise<DatasetOutlierCounts[]> {
+  return load<DatasetOutlierCounts[]>("outliers-per-sample.json");
 }
 
 export function getVolcano(dataset: string, sample: string): Promise<VolcanoData> {

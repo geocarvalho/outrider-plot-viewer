@@ -73,6 +73,11 @@ def samples(
     return db.search_samples(q, limit)
 
 
+@app.get("/api/outliers-per-sample")
+def outliers_per_sample():
+    return db.get_outliers_per_sample()
+
+
 @app.get("/api/volcano")
 def volcano(
     dataset: str = Query(..., description="Dataset id"),

@@ -1,1 +1,0 @@
-[{"id":"blood_a","label":"Blood A","n_samples":80,"n_genes":1207},{"id":"blood_b","label":"Blood B","n_samples":70,"n_genes":1196},{"id":"blood_c","label":"Blood C","n_samples":60,"n_genes":1190},{"id":"fibroblast","label":"Fibroblast","n_samples":120,"n_genes":1211},{"id":"muscle","label":"Muscle","n_samples":70,"n_genes":1186}]

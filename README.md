@@ -47,7 +47,7 @@ python bin/build_plot_db.py
 
 This creates `data/outrider.db`. Re-run when new annotated files are added. Missing files are skipped with a warning.
 
-Volcano plots need a `pValue` column in the annotated table. If your database was built before the volcano plot was added, run this command once more.
+Volcano and QQ plots need a `pValue` column in the annotated table, and observed vs expected plots need `rawcounts`. If your database was built before these plots were added, run this command once more.
 
 Large tables (millions of rows) can take several minutes to index.
 
@@ -95,6 +95,8 @@ Use `kill -9` instead of `kill` if the process does not exit.
 
 ## Usage
 
+The start page shows **outliers per sample** for each dataset. Each dot is a sample, ranked by its number of outliers. The dashed line is the median and the dotted line is the 90th percentile. A sample far above the rest may have a quality problem. The count axis is logarithmic, and clicking a dot opens that sample.
+
 1. **By gene:** Search by gene symbol or Ensembl ID and click **Plot**. This clears any open sample outlier table.
 2. **By sample:** Enter a sample ID prefix (e.g. `DEMO-001`; matches full IDs like `DEMO-001_muscle_rnaseq`). Click **Search** to load an outlier table. This clears any open gene plots until you click a row.
    - The table shows 50 outliers per page; paging is instant after the initial load.
@@ -107,12 +109,23 @@ Use `kill -9` instead of `kill` if the process does not exit.
    - If the search matches several samples, pick one under **Sample to plot**.
    - Click a dot to plot that gene across all datasets.
    - A `pValue` of 0 is drawn just above the smallest non-zero value in the plot.
-4. View expression-rank dot plots for a gene across all datasets:
+4. **Outliers per sample:** a sample search also shows the start-page plots for that sample's datasets, with the sample in blue.
+5. View expression-rank dot plots for a gene across all datasets:
    - x-axis: sample rank by normalized expression
    - y-axis: normalized counts + 1
    - gray: normal samples
    - dark red: outliers (`padjust < 0.05` and `|zScore| >= 2`)
-5. Hover a dot in a rank plot to see `sampleID`, `normcounts`, `meanCorrected`, `padjust`, `zScore`, `l2fc`.
+   - Two smaller plots sit below each rank plot: observed vs expected counts, and the QQ plot.
+6. **Observed vs expected counts:** shows whether a sample's raw count matches what the model expected for that sample.
+   - x-axis: expected count; y-axis: observed raw count; both logarithmic
+   - dashed line: observed = expected. Dots far below it are under-expressed, dots far above it over-expressed.
+   - Expected counts are calculated as `(rawcounts + 1) / 2^l2fc - 1`. OUTRIDER rounds `l2fc` to 2 decimals by default, so they are accurate to about 0.35%.
+7. **QQ plot:** shows whether a gene's p-values behave as expected in each dataset.
+   - x-axis: the -log10 p-values expected if no sample were unusual; y-axis: the observed -log10 `pValue`
+   - dashed line: perfect agreement; shaded area: pointwise 95% band
+   - Grey dots inside the band with a few dark red dots far above it: clear outliers in a well-fitted gene.
+   - Many grey dots outside the band: the model fits the gene poorly, so treat its outliers with caution. In the demo, `HBB` shows this.
+8. Hover a dot in a rank plot to see `sampleID`, `normcounts`, `meanCorrected`, `padjust`, `zScore`, `l2fc`.
 
 ## Public demo (synthetic data)
 
@@ -134,6 +147,8 @@ Open the address that `npm run preview` prints. Run `unset OUTRIDER_DATA_DIR` be
 
 `export_static.py` stops if any sample ID does not start with `DEMO-`, so real results cannot be exported by accident.
 
+The demo covers only the genes listed in `bin/demo_genes.tsv`. To add one, append a line with a new placeholder ID and the gene symbol, separated by a tab, then rebuild. Adding a gene also changes the random values of the others. With your own data, every gene in your tables is searchable.
+
 To publish, open **Settings > Pages** on GitHub and set **Source** to **GitHub Actions**. `.github/workflows/pages.yml` then builds and deploys the demo on every push to `main`.
 
 ## API endpoints
@@ -143,6 +158,7 @@ To publish, open **Settings > Pages** on GitHub and set **Source** to **GitHub A
 - `GET /api/plots?gene=...` (plots for all datasets)
 - `GET /api/plot?dataset=...&gene=...` (single dataset)
 - `GET /api/samples?q=...` (samples matching an ID prefix, including those without outliers)
+- `GET /api/outliers-per-sample` (outlier count of every sample, by dataset)
 - `GET /api/volcano?dataset=...&sample=...` (all genes for one sample; needs the full sample ID)
 - `GET /api/sample-outliers?sample=...` (outlier genes for sample ID prefix)
   - `limit=0` — return all matching rows (used by the UI on sample search)

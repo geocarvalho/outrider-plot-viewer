@@ -57,8 +57,20 @@ def strip_version(gene_id: str) -> str:
     return core
 
 
+def expected_count(raw_count: float | None, l2fc: float) -> float | None:
+    """Expected count of a sample, recovered from its raw count and l2fc.
+
+    OUTRIDER defines l2fc = log2(raw + 1) - log2(expected + 1), where expected is
+    normalizationFactors(ods). Its tables round l2fc to 2 decimals by default,
+    so expected + 1 is accurate to about 0.35%.
+    """
+    if raw_count is None:
+        return None
+    return round(max((raw_count + 1) / 2**l2fc - 1, 0), 2)
+
+
 class IndexOutdatedError(Exception):
-    """The SQLite index was built before the volcano plot was added."""
+    """The SQLite index is too old for the volcano and outliers-per-sample plots."""
 
 
 @contextmanager
@@ -348,11 +360,16 @@ def get_plot_data(dataset_id: str, gene_id: str) -> dict[str, Any] | None:
         if not gene_row:
             return None
 
+        # Indexes built by older versions may lack these columns.
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(samples)")}
+        p_value = "p_value" if "p_value" in columns else "NULL"
+        raw_count = "raw_count" if "raw_count" in columns else "NULL"
         rows = conn.execute(
-            """
+            f"""
             SELECT
-                sample_id, normcounts, mean_corrected,
-                padjust, z_score, l2fc, is_outlier, expr_rank
+                sample_id, normcounts, mean_corrected, padjust, z_score,
+                l2fc, is_outlier, expr_rank, {p_value} AS p_value,
+                {raw_count} AS raw_count
             FROM samples
             WHERE dataset_id = ? AND gene_id = ?
             ORDER BY expr_rank ASC
@@ -378,6 +395,9 @@ def get_plot_data(dataset_id: str, gene_id: str) -> dict[str, Any] | None:
                 "zScore": r["z_score"],
                 "l2fc": r["l2fc"],
                 "isOutlier": bool(r["is_outlier"]),
+                "pValue": r["p_value"],
+                "rawCount": r["raw_count"],
+                "expectedCount": expected_count(r["raw_count"], r["l2fc"]),
             }
         )
 
@@ -391,15 +411,43 @@ def get_plot_data(dataset_id: str, gene_id: str) -> dict[str, Any] | None:
     }
 
 
-def _require_volcano_schema(conn: sqlite3.Connection) -> None:
+def _require_sample_index(conn: sqlite3.Connection) -> None:
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(samples)")}
     has_index = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sample_index'"
     ).fetchone()
     if "p_value" not in columns or not has_index:
         raise IndexOutdatedError(
-            "Volcano plots need an updated index. Run: python bin/build_plot_db.py"
+            "This plot needs an updated index. Run: python bin/build_plot_db.py"
         )
+
+
+def get_outliers_per_sample() -> list[dict[str, Any]]:
+    """Outlier count of every sample, by dataset, from fewest to most."""
+    with get_conn() as conn:
+        _require_sample_index(conn)
+        rows = conn.execute(
+            """
+            SELECT s.dataset_id, d.label, s.sample_id, s.n_genes, s.n_outliers
+            FROM sample_index s
+            JOIN datasets d ON d.id = s.dataset_id
+            ORDER BY d.label, s.dataset_id, s.n_outliers, s.sample_id
+            """
+        ).fetchall()
+    datasets: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        entry = datasets.setdefault(
+            r["dataset_id"],
+            {"dataset": r["dataset_id"], "datasetLabel": r["label"], "samples": []},
+        )
+        entry["samples"].append(
+            {
+                "sampleId": r["sample_id"],
+                "nGenes": r["n_genes"],
+                "nOutliers": r["n_outliers"],
+            }
+        )
+    return list(datasets.values())
 
 
 def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
@@ -408,7 +456,7 @@ def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
     if not q:
         return []
     with get_conn() as conn:
-        _require_volcano_schema(conn)
+        _require_sample_index(conn)
         rows = conn.execute(
             """
             SELECT s.sample_id, s.dataset_id, d.label, s.n_genes, s.n_outliers
@@ -435,7 +483,7 @@ def search_samples(query: str, limit: int = 500) -> list[dict[str, Any]]:
 def get_volcano_data(dataset_id: str, sample_id: str) -> dict[str, Any] | None:
     """All genes with a p-value for one sample; sample_id must match exactly."""
     with get_conn() as conn:
-        _require_volcano_schema(conn)
+        _require_sample_index(conn)
         sample = conn.execute(
             """
             SELECT s.sample_id, d.label

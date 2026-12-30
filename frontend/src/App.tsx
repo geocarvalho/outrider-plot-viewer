@@ -10,6 +10,7 @@ import {
   type SampleOutlier,
 } from "./api";
 import { GenePlot } from "./GenePlot";
+import { OutliersPerSample } from "./OutliersPerSample";
 import { SampleOutlierTable } from "./SampleOutlierTable";
 import { SampleVolcano } from "./SampleVolcano";
 import "./App.css";
@@ -110,6 +111,25 @@ export default function App() {
     }
   }, []);
 
+  const openSample = useCallback(
+    (sampleId: string) => {
+      window.scrollTo(0, 0);
+      void loadSample(sampleId);
+    },
+    [loadSample],
+  );
+
+  const showOverview = useCallback(() => {
+    setQuery("");
+    setPlots([]);
+    setGeneTitle("");
+    setError(null);
+    setSampleQuery("");
+    setSampleSearched(false);
+    setSampleOutliers(null);
+    setSampleTitle("");
+  }, []);
+
   // After a click in the volcano plot, bring the rank plots below into view.
   useEffect(() => {
     if (!scrollToPlots.current) return;
@@ -144,6 +164,11 @@ export default function App() {
       <header className="topbar">
         <h1>OUTRIDER Gene Plot Viewer</h1>
         <p>Expression-rank plots for OUTRIDER outlier results across all datasets</p>
+        {(sampleSearched || plots.length > 0) && (
+          <button type="button" className="overview-button" onClick={showOverview}>
+            Back to overview
+          </button>
+        )}
       </header>
 
       {IS_DEMO && (
@@ -257,6 +282,10 @@ export default function App() {
           />
         )}
 
+        {sampleSearched && sampleTitle && !loadingSample && (
+          <OutliersPerSample highlight={sampleTitle} onSelectSample={openSample} />
+        )}
+
         {sampleSearched && sampleOutliers !== null && (
           <SampleOutlierTable
             sampleQuery={sampleTitle}
@@ -274,6 +303,13 @@ export default function App() {
         {plots.length > 0 ? (
           <div className="plot-stack" ref={plotsRef}>
             <h2 className="gene-title">{geneTitle}</h2>
+            <p className="plot-hint">
+              Observed vs expected counts: dots on the dashed line have the count the model
+              expected for that sample. Dots far below or above it are under- or
+              over-expressed. QQ plots: grey dots near the dashed line and inside the shaded 95% band mean
+              the p-values behave as expected. Many grey dots outside the band suggest the
+              model fits this gene poorly, so treat its outliers with caution.
+            </p>
             {plots.map((plot) => (
               <GenePlot
                 key={plot.dataset}
@@ -284,10 +320,13 @@ export default function App() {
           </div>
         ) : (
           !sampleSearched && (
-            <div className="placeholder">
-              Search for a gene or sample to view expression-rank plots across all
-              datasets.
-            </div>
+            <>
+              <div className="placeholder">
+                Search for a gene or sample to view expression-rank plots across all
+                datasets.
+              </div>
+              <OutliersPerSample onSelectSample={openSample} />
+            </>
           )
         )}
       </main>

@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/genecountsplot.tsx","./src/geneplot.tsx","./src/geneqqplot.tsx","./src/outlierspersample.tsx","./src/sampleoutliertable.tsx","./src/samplevolcano.tsx","./src/api.ts","./src/demoapi.ts","./src/main.tsx","./src/pvalues.ts","./src/react-plotly.d.ts","./src/useplotclick.ts","./src/vite-env.d.ts"],"version":"5.8.3"}

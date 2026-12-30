@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Plot from "react-plotly.js";
 import type { Data } from "plotly.js";
 import {
@@ -8,11 +8,8 @@ import {
   type VolcanoData,
   type VolcanoPoint,
 } from "./api";
-
-interface PlotlyDiv extends HTMLElement {
-  on: (name: string, handler: (event: { points: { customdata?: unknown }[] }) => void) => void;
-  removeAllListeners: (name: string) => void;
-}
+import { makeNegLog10 } from "./pValues";
+import { usePlotClick } from "./usePlotClick";
 
 interface SampleVolcanoProps {
   sampleQuery: string;
@@ -37,15 +34,7 @@ function formatHover(p: VolcanoPoint): string {
 }
 
 function buildTraces(points: VolcanoPoint[]): Data[] {
-  // p-values can underflow to 0, which has no logarithm. Draw those just above
-  // the smallest non-zero p-value so they stay on top without squashing the rest.
-  const smallest = points.reduce(
-    (min, p) => (p.pValue > 0 ? Math.min(min, p.pValue) : min),
-    1,
-  );
-  const negLog10 = (p: number) =>
-    p > 0 ? -Math.log10(p) : 1 - Math.log10(smallest);
-
+  const negLog10 = makeNegLog10(points.map((p) => p.pValue));
   const type = points.length > WEBGL_THRESHOLD ? "scattergl" : "scatter";
   const base = (group: VolcanoPoint[]) => ({
     x: group.map((p) => p.l2fc),
@@ -102,20 +91,7 @@ export function SampleVolcano({ sampleQuery, onSelectGene }: SampleVolcanoProps)
     };
   }, [sampleQuery]);
 
-  const onSelectGeneRef = useRef(onSelectGene);
-  useEffect(() => {
-    onSelectGeneRef.current = onSelectGene;
-  }, [onSelectGene]);
-
-  // react-plotly.js loses its onClick prop when StrictMode remounts the plot in
-  // development, so the listener is attached each time the plot is created.
-  const attachClick = (_figure: unknown, div: PlotlyDiv) => {
-    div.removeAllListeners("plotly_click");
-    div.on("plotly_click", (event) => {
-      const gene = event.points[0]?.customdata;
-      if (typeof gene === "string") onSelectGeneRef.current(gene);
-    });
-  };
+  const onInitialized = usePlotClick(onSelectGene);
 
   const sample = samples.find((s) => sampleKey(s) === selected);
 
@@ -189,7 +165,7 @@ export function SampleVolcano({ sampleQuery, onSelectGene }: SampleVolcanoProps)
             }}
             config={{ responsive: true, displayModeBar: true }}
             style={{ width: "100%" }}
-            onInitialized={attachClick}
+            onInitialized={onInitialized}
           />
           <p className="sample-results-hint">
             Dark red: padjust &lt; 0.05 and |zScore| ≥ 2. Click a dot to plot that gene
